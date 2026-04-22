@@ -1,0 +1,93 @@
+blueprint:
+  name: Critical alert with retry and fallback
+  description: >-
+    Send a high-priority notification when a security-relevant event fires,
+    with a retry on a secondary channel after a delay. Use for alarm triggers
+    where silent failure of a single notification is unacceptable.
+
+    The blueprint wraps the primary notify service with continue_on_error so
+    a transient transport failure does not abort the automation; the fallback
+    notify runs after the delay regardless, giving a second chance via an
+    independent channel.
+
+    Pair this with an actionable primary service (e.g. mobile_app with
+    push priority "high") and a secondary channel the homeowner is likely
+    to see even if the primary is down (SMS via Twilio, a second mobile
+    device, or email).
+  domain: automation
+  source_url: https://github.com/home-assistant/core/blob/dev/homeassistant/components/automation/blueprints/critical_notify.yaml
+  author: Home Assistant
+  input:
+    trigger_event:
+      name: Trigger
+      description: >-
+        What fires the alert (e.g. alarm_control_panel state change to
+        "triggered", input_boolean toggled on, door opened while armed).
+      selector:
+        trigger:
+    primary_service:
+      name: Primary notify service
+      description: >-
+        The notify service called first (e.g. notify.mobile_app_iphone).
+        Enter the full service name as text.
+      selector:
+        text:
+    secondary_service:
+      name: Secondary notify service (fallback)
+      description: >-
+        An independent notify service called after the retry delay. Ideally
+        a different transport from the primary (SMS vs push, email vs push).
+      selector:
+        text:
+    retry_delay:
+      name: Retry delay
+      description: Seconds to wait before sending via the secondary channel.
+      default: 10
+      selector:
+        number:
+          min: 1
+          max: 300
+          unit_of_measurement: seconds
+    message:
+      name: Message
+      default: "Critical: intrusion detected"
+      selector:
+        text:
+    title:
+      name: Title
+      default: "Home security alert"
+      selector:
+        text:
+
+# Allow overlapping alerts so a second intrusion event during retry does not
+# silently drop the second notification.
+mode: parallel
+max: 10
+max_exceeded: warning
+
+triggers: !input trigger_event
+
+actions:
+  - alias: "Primary notification (errors are swallowed so the fallback still runs)"
+    continue_on_error: true
+    action: !input primary_service
+    data:
+      title: !input title
+      message: !input message
+      data:
+        priority: high
+        ttl: 0
+  - alias: "Wait before the fallback channel"
+    delay:
+      seconds: !input retry_delay
+  - alias: "Secondary notification on an independent channel"
+    continue_on_error: true
+    action: !input secondary_service
+    data:
+      title: !input title
+      message: !input message
+  - alias: "Persistent logbook entry so the event is not lost to notify failures"
+    action: logbook.log
+    data:
+      name: Critical alert
+      message: !input message
