@@ -58,6 +58,7 @@ class MockAlarmControlPanel(AlarmControlPanelEntity):
         ),
         code_format: CodeFormat | None = None,
         code_arm_required: bool = True,
+        code_disarm_required: bool = False,
     ) -> None:
         """Initialize the alarm control."""
         self.calls_disarm = MagicMock()
@@ -70,6 +71,7 @@ class MockAlarmControlPanel(AlarmControlPanelEntity):
         self._attr_code_format = code_format
         self._attr_supported_features = supported_features
         self._attr_code_arm_required = code_arm_required
+        self._attr_code_disarm_required = code_disarm_required
         self._attr_has_entity_name = True
         self._attr_name = "test_alarm_control_panel"
         self._attr_unique_id = "very_unique_alarm_control_panel_id"
@@ -145,6 +147,12 @@ async def code_arm_required() -> bool:
     return True
 
 
+@pytest.fixture
+async def code_disarm_required() -> bool:
+    """Return if code required for disarming."""
+    return False
+
+
 @pytest.fixture(name="supported_features")
 async def alarm_control_panel_supported_features() -> AlarmControlPanelEntityFeature:
     """Return the supported features for the test alarm control panel entity."""
@@ -165,6 +173,7 @@ async def setup_alarm_control_panel_platform_test_entity(
     code_format: CodeFormat | None,
     supported_features: AlarmControlPanelEntityFeature,
     code_arm_required: bool,
+    code_disarm_required: bool,
 ) -> MagicMock:
     """Set up alarm control panel entity using an entity platform."""
 
@@ -190,6 +199,7 @@ async def setup_alarm_control_panel_platform_test_entity(
         supported_features=supported_features,
         code_format=code_format,
         code_arm_required=code_arm_required,
+        code_disarm_required=code_disarm_required,
     )
 
     async def async_setup_entry_platform(

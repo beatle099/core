@@ -33,6 +33,7 @@ from homeassistant.util.hass_dict import HassKey
 from .const import (
     ATTR_CHANGED_BY,
     ATTR_CODE_ARM_REQUIRED,
+    ATTR_CODE_DISARM_REQUIRED,
     DOMAIN,
     AlarmControlPanelEntityFeature,
     AlarmControlPanelState,
@@ -128,6 +129,7 @@ CACHED_PROPERTIES_WITH_ATTR_ = {
     "code_format",
     "changed_by",
     "code_arm_required",
+    "code_disarm_required",
     "supported_features",
     "alarm_state",
 }
@@ -140,6 +142,7 @@ class AlarmControlPanelEntity(Entity, cached_properties=CACHED_PROPERTIES_WITH_A
     _attr_alarm_state: AlarmControlPanelState | None = None
     _attr_changed_by: str | None = None
     _attr_code_arm_required: bool = True
+    _attr_code_disarm_required: bool = False
     _attr_code_format: CodeFormat | None = None
     _attr_supported_features: AlarmControlPanelEntityFeature = (
         AlarmControlPanelEntityFeature(0)
@@ -190,6 +193,11 @@ class AlarmControlPanelEntity(Entity, cached_properties=CACHED_PROPERTIES_WITH_A
         """Whether the code is required for arm actions."""
         return self._attr_code_arm_required
 
+    @cached_property
+    def code_disarm_required(self) -> bool:
+        """Whether the code is required for disarm."""
+        return self._attr_code_disarm_required
+
     @final
     @callback
     def check_code_arm_required(self, code: str | None) -> str | None:
@@ -205,9 +213,24 @@ class AlarmControlPanelEntity(Entity, cached_properties=CACHED_PROPERTIES_WITH_A
         return _code
 
     @final
+    @callback
+    def check_code_disarm_required(self, code: str | None) -> str | None:
+        """Check if disarm code is required, raise if no code is given."""
+        _code = self.code_or_default_code(code)
+        if not _code and self.code_disarm_required:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN,
+                translation_key="code_disarm_required",
+                translation_placeholders={
+                    "entity_id": self.entity_id,
+                },
+            )
+        return _code
+
+    @final
     async def async_handle_alarm_disarm(self, code: str | None = None) -> None:
-        """Add default code and disarm."""
-        await self.async_alarm_disarm(self.code_or_default_code(code))
+        """Check disarm code policy and disarm."""
+        await self.async_alarm_disarm(self.check_code_disarm_required(code))
 
     def alarm_disarm(self, code: str | None = None) -> None:
         """Send disarm command."""
@@ -305,6 +328,7 @@ class AlarmControlPanelEntity(Entity, cached_properties=CACHED_PROPERTIES_WITH_A
             ATTR_CODE_FORMAT: self.code_format,
             ATTR_CHANGED_BY: self.changed_by,
             ATTR_CODE_ARM_REQUIRED: self.code_arm_required,
+            ATTR_CODE_DISARM_REQUIRED: self.code_disarm_required,
         }
 
     async def async_internal_added_to_hass(self) -> None:
