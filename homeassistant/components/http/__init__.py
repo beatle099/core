@@ -105,7 +105,10 @@ STORAGE_VERSION: Final = 1
 SAVE_DELAY: Final = 180
 
 _HAS_IPV6 = hasattr(socket, "AF_INET6")
-_DEFAULT_BIND = ["0.0.0.0", "::"] if _HAS_IPV6 else ["0.0.0.0"]
+# Default to loopback. Users who intentionally expose Home Assistant to their
+# LAN or public network must set http.server_host explicitly (for example to
+# ["0.0.0.0", "::"]). Supervisor/HAOS overrides this via its own wrapper.
+_DEFAULT_BIND = ["127.0.0.1", "::1"] if _HAS_IPV6 else ["127.0.0.1"]
 
 HTTP_SCHEMA: Final = vol.All(
     cv.deprecated(CONF_BASE_URL),
@@ -218,6 +221,20 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             is_fixable=False,
             severity=ir.IssueSeverity.ERROR,
             translation_key=issue_id,
+        )
+
+    # Warn users running outside Supervisor that the bind default changed
+    # to loopback only. Supervisor/HAOS overrides the bind via its own
+    # wrapper, so we do not nudge there.
+    if CONF_SERVER_HOST not in conf and not is_hassio(hass):
+        ir.async_create_issue(
+            hass,
+            DOMAIN,
+            "http_bind_loopback_only",
+            is_fixable=False,
+            severity=ir.IssueSeverity.WARNING,
+            translation_key="http_bind_loopback_only",
+            learn_more_url="https://www.home-assistant.io/integrations/http/",
         )
 
     server_host = conf.get(CONF_SERVER_HOST, _DEFAULT_BIND)
