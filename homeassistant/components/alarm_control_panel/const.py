@@ -7,6 +7,7 @@ DOMAIN: Final = "alarm_control_panel"
 
 ATTR_CHANGED_BY: Final = "changed_by"
 ATTR_CODE_ARM_REQUIRED: Final = "code_arm_required"
+ATTR_CODE_DISARM_REQUIRED: Final = "code_disarm_required"
 
 
 class AlarmControlPanelState(StrEnum):

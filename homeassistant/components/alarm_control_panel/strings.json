@@ -145,6 +145,13 @@
             "true": "Required"
           }
         },
+        "code_disarm_required": {
+          "name": "Code for disarming",
+          "state": {
+            "false": "Not required",
+            "true": "Required"
+          }
+        },
         "code_format": {
           "name": "Code format",
           "state": {
@@ -158,6 +165,9 @@
   "exceptions": {
     "code_arm_required": {
       "message": "Arming requires a code but none was given for {entity_id}."
+    },
+    "code_disarm_required": {
+      "message": "Disarming requires a code but none was given for {entity_id}."
     }
   },
   "selector": {

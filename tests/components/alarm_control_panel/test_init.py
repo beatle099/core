@@ -212,6 +212,63 @@ async def test_alarm_control_panel_with_default_code(
     mock_alarm_control_panel_entity.calls_disarm.assert_called_with("1234")
 
 
+@pytest.mark.parametrize(
+    ("code_format", "code_arm_required", "code_disarm_required"),
+    [(CodeFormat.NUMBER, False, True)],
+)
+async def test_alarm_control_panel_disarm_requires_code(
+    hass: HomeAssistant,
+    mock_alarm_control_panel_entity: MockAlarmControlPanel,
+) -> None:
+    """Test that disarm enforces the code when code_disarm_required is True."""
+    state = hass.states.get(mock_alarm_control_panel_entity.entity_id)
+    assert state.attributes["code_disarm_required"] is True
+    assert state.attributes["code_arm_required"] is False
+
+    # Missing code -> ServiceValidationError
+    with pytest.raises(ServiceValidationError):
+        await help_test_async_alarm_control_panel_service(
+            hass, mock_alarm_control_panel_entity.entity_id, SERVICE_ALARM_DISARM
+        )
+    # Empty code -> ServiceValidationError
+    with pytest.raises(ServiceValidationError):
+        await help_test_async_alarm_control_panel_service(
+            hass,
+            mock_alarm_control_panel_entity.entity_id,
+            SERVICE_ALARM_DISARM,
+            code="",
+        )
+    # Valid code -> passes through
+    await help_test_async_alarm_control_panel_service(
+        hass,
+        mock_alarm_control_panel_entity.entity_id,
+        SERVICE_ALARM_DISARM,
+        code="1234",
+    )
+    mock_alarm_control_panel_entity.calls_disarm.assert_called_with("1234")
+
+    # Arm is unaffected (code_arm_required=False here)
+    await help_test_async_alarm_control_panel_service(
+        hass, mock_alarm_control_panel_entity.entity_id, SERVICE_ALARM_ARM_AWAY
+    )
+    mock_alarm_control_panel_entity.calls_arm_away.assert_called_with(None)
+
+
+@pytest.mark.parametrize(
+    ("code_format", "code_arm_required", "code_disarm_required"),
+    [(None, False, False)],
+)
+async def test_alarm_control_panel_disarm_default_backward_compatible(
+    hass: HomeAssistant,
+    mock_alarm_control_panel_entity: MockAlarmControlPanel,
+) -> None:
+    """Test that disarm still works without a code when code_disarm_required is False."""
+    await help_test_async_alarm_control_panel_service(
+        hass, mock_alarm_control_panel_entity.entity_id, SERVICE_ALARM_DISARM
+    )
+    mock_alarm_control_panel_entity.calls_disarm.assert_called_with(None)
+
+
 async def test_alarm_control_panel_not_log_deprecated_state_warning(
     hass: HomeAssistant,
     mock_alarm_control_panel_entity: MockAlarmControlPanel,
