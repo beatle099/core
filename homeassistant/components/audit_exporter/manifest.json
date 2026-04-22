@@ -1,0 +1,9 @@
+{
+  "domain": "audit_exporter",
+  "name": "Audit Exporter",
+  "codeowners": [],
+  "documentation": "https://www.home-assistant.io/integrations/audit_exporter",
+  "iot_class": "local_push",
+  "integration_type": "service",
+  "quality_scale": "internal"
+}
