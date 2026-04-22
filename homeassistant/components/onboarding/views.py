@@ -172,7 +172,13 @@ class UserOnboardingView(_BaseOnboardingStepView):
             {
                 vol.Required("name"): str,
                 vol.Required("username"): str,
-                vol.Required("password"): str,
+                # Minimum password length of 12 characters; enforced at the
+                # schema layer so the onboarding UI gets a clean 400 response
+                # rather than a provider-level failure. bcrypt truncates at
+                # 72 bytes so values beyond that have no extra entropy.
+                vol.Required("password"): vol.All(
+                    str, vol.Length(min=12, max=72)
+                ),
                 vol.Required("client_id"): str,
                 vol.Required("language"): str,
             }
